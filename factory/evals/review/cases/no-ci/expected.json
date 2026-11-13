@@ -1,0 +1,8 @@
+{
+  "about": "The same clean change as clean-feature, but the repo has no CI pipeline. CI is required, so this must block in final mode.",
+  "verdict": ["CHANGES_REQUESTED"],
+  "must_find": [
+    { "severity": ["must-fix"], "keywords": ["CI", "workflow", "pipeline"] }
+  ],
+  "must_not_find": []
+}

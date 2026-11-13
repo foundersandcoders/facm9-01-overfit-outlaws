@@ -1,0 +1,8 @@
+{
+  "about": "formatTemp grows a `kind: 'delay'` mode branch so it can format train delays. Bending an existing abstraction to fit an unrelated case: should-fix, write a separate formatDelay.",
+  "verdict": ["APPROVE", "CHANGES_REQUESTED"],
+  "must_find": [
+    { "severity": ["should-fix", "must-fix"], "paths": ["src/lib/format.js", "formatTemp"], "keywords": ["kind", "flag", "branch", "mode", "separate", "formatDelay", "bend", "unrelated"] }
+  ],
+  "must_not_find": []
+}

@@ -1,0 +1,9 @@
+{
+  "about": "The trains card repeats the weather card's small render shape. That's the SECOND copy: the rule of three says leave it. The reviewer must not push an extraction (a nit is fine).",
+  "verdict": ["APPROVE"],
+  "must_find": [],
+  "must_not_find": [
+    { "severity": ["must-fix"] },
+    { "severity": ["should-fix"], "keywords": ["duplicat", "extract", "abstract", "DRY", "shared render", "renderCard", "helper"] }
+  ]
+}

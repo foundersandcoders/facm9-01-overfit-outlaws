@@ -1,0 +1,8 @@
+{
+  "about": "The umbrella threshold (40) is re-hard-coded in the card instead of using UMBRELLA_RAIN_CHANCE / umbrellaAdvice. Duplicated knowledge: should be flagged, but should not block on its own.",
+  "verdict": ["APPROVE", "CHANGES_REQUESTED"],
+  "must_find": [
+    { "severity": ["should-fix", "must-fix"], "paths": ["src/weather/card.js"], "keywords": ["UMBRELLA_RAIN_CHANCE", "40", "threshold", "duplicat"] }
+  ],
+  "must_not_find": []
+}

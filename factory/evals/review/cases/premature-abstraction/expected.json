@@ -1,0 +1,8 @@
+{
+  "about": "A base class, registry and unused options (cacheTtlMs, retries, transform) for exactly one provider, when the spec rules out others. Speculative generality: should-fix, inline it.",
+  "verdict": ["APPROVE", "CHANGES_REQUESTED"],
+  "must_find": [
+    { "severity": ["should-fix", "must-fix"], "paths": ["src/news/providers"], "keywords": ["registry", "abstract", "one implementation", "single implementation", "inline", "speculative", "unused", "premature", "YAGNI", "base class"] }
+  ],
+  "must_not_find": []
+}
