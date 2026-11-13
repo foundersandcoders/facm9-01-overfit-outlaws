@@ -23,6 +23,8 @@ You are given an issue number, optionally a repo as `owner/name` (otherwise the 
 
 ## Step 1 — Read everything
 
+`{owner}/{repo}` in `gh api` paths is only filled in when you run inside the matching checkout. If you were given an explicit `owner/name`, substitute it yourself and pass `-R owner/name` to `gh issue` / `gh pr` commands.
+
 ```bash
 gh issue view <N> --json number,title,body,labels,state,comments,url
 gh repo view --json nameWithOwner,defaultBranchRef
@@ -40,7 +42,7 @@ If the issue body starts with `<!-- triage:child parent=<P> key=<slug> -->`, it 
 
 Read **every comment after the plan**, too. Humans often approve with a tweak ("approved, but use pnpm"). Treat a tweak from someone with write access as part of the plan and list it under *Lead decisions* with a link.
 
-Then read the code the plan touches, so tasks fit what exists: `README*`, `CLAUDE.md`, manifests (`package.json`, etc.), top-level layout, the directories the plan names, and existing tests. Note what is already built — a task for something that exists is wasted. If the repo is empty, the first task does the project setup.
+Then read the code the plan touches, so tasks fit what exists: `README*`, `CLAUDE.md`, manifests (`package.json`, etc.), top-level layout, the directories the plan names, and existing tests. Note what is already built — a task for something that exists is wasted. **Paths:** the paths in the plan (and its epic's *Shared decisions*) win. If they clash with the repo's existing layout or `CLAUDE.md`, the repo wins; record the mapping under *Lead decisions*. If the repo is empty, the first task does the project setup.
 
 ## Step 2 — Gate: is this ready to break down?
 
@@ -72,13 +74,15 @@ Before cutting anything, answer these for yourself (and keep the answers — mos
 
 ### What a good task is
 
-- **One task = one builder session = one PR.** Aim for ≤ ~400 changed lines (excluding lockfiles and generated files) and ≤ ~10 files. Size **S** (a focused hour or two) or **M** (half a day). Anything bigger is two tasks. There is no size L.
+- **One task = one builder session = one PR.** Aim for ≤ ~400 changed lines (excluding lockfiles and generated files) and ≤ ~10 files. Size **S** (a focused hour or two) or **M** (half a day). Anything bigger is two tasks. There is no size L. *Exception:* a scaffold & contracts task may touch many small files (config, stubs, placeholders) as long as it stays mostly boilerplate and ≤ ~400 lines of real code. Split scaffold from contracts only if that limit is exceeded, because the split adds a step to the critical path.
 - **Vertical over horizontal** where possible: "trains route + parser + tests" beats "all parsers", because it can be shipped, reviewed and demoed on its own.
 - **Tested in the same task.** Every task writes or extends the tests for what it builds. Never create a "write tests for X" task. A final integration/e2e task across tasks is fine.
 - **Owns its files.** Each task lists the files/directories it **creates** and the existing files it **modifies**. Within one wave, no two tasks may modify the same file. Hot shared files (`package.json`, lockfile, registries such as `src/cards/index.ts`, route mounting, shared type unions, CI config) are either fully prepared by an earlier contracts/scaffold task (placeholders that later tasks only fill in) or owned by exactly one task per wave.
-- **Pre-declare dependencies.** If you can foresee the libraries the work needs, the scaffold task adds them all, so parallel tasks don't fight over `package.json`. A task that must add a dependency says so explicitly.
+- **Pre-declare dependencies.** If you can foresee the libraries the work needs, the scaffold task adds them all, so parallel tasks don't fight over `package.json`. A task that must add a dependency says so explicitly. For an epic's foundation slice, this includes dependencies and placeholders that sibling slices' plans clearly need (e.g. a parser library, a placeholder route per card). That is shared groundwork, not scope creep. List each one under *Lead decisions* with the sibling it serves.
 - **Depends on as little as possible.** A hard dependency means "cannot start until that PR is merged". Prefer depending on a contract (a typed stub, a fixture file, a mocked endpoint the contracts task creates) over depending on the full implementation. A UI task should build against fixture data, not wait for the server task.
 - **Traceable.** Every task checkbox in the plan's *Phases* maps to at least one task, and every task maps back to the plan. Glue the plan didn't spell out (e.g. a fixture file, a type) is fine and is marked as such. Nothing out of scope.
+- **Cross-cutting items** in the plan (accessibility, error handling, logging, "mobile-first") are properties of every task. Put them in each relevant task's *Done when*. Map them in *Plan coverage* to the tasks that carry them, plus the final check task if there is one.
+- **"Done when" this slice can't fully prove** (e.g. "a saved setting survives a restart" before any real setting exists): weaken it to what this slice can show (a test setting, a fixture). Record it under *Lead decisions*, naming the slice or task that completes it. Don't ask the humans about it.
 - **Self-contained ticket.** The builder reads only the task (and may skim the issue). Copy in the conventions, contracts, settings keys, file paths and acceptance checks it needs.
 - **Plan phases are review milestones, not task boundaries.** A phase can become several parallel tasks. Keep tasks inside one phase where you can, so each phase still lands as a reviewable whole; if a task must cross phases, say why.
 
@@ -93,7 +97,7 @@ Use what fits; don't force them.
 
 ### Waves
 
-Group tasks into waves: wave *k* contains tasks whose dependencies are all in earlier waves. Then sanity-check against `--team`:
+Group tasks into waves: wave *k* contains tasks whose dependencies are all in earlier waves. If several chains tie for the longest, star all of them and say so in *Status*. Then sanity-check against `--team`:
 
 - A wave wider than the team is fine (it just takes more than one round) but the breakdown should say which tasks to pick first: critical-path tasks, then risky ones, then the rest.
 - If a wave has one task and the next is wide, see if the lone task can be made smaller so the team isn't waiting.
@@ -101,7 +105,7 @@ Group tasks into waves: wave *k* contains tasks whose dependencies are all in ea
 
 ### Dependencies across issues (epic slices)
 
-A slice that depends on another slice (e.g. a card depending on the foundation) should depend on **the specific task** that provides what it needs — e.g. "Depends on #31 (registry + `useSettings`)" — not on the whole sibling issue. That lets cards start as soon as the foundation's scaffold lands. Only possible if the sibling's breakdown exists; otherwise depend on the sibling issue and note it under *Lead decisions*.
+A slice that depends on another slice (e.g. a card depending on the foundation) should depend on **the specific task** that provides what it needs — e.g. "Depends on #31 (registry + `useSettings`)" — not on the whole sibling issue. That lets cards start as soon as the foundation's scaffold lands. Only possible if the sibling's breakdown exists; otherwise depend on the sibling issue and note it under *Lead decisions*. An issue-level dependency keeps the task `blocked` until that whole issue closes. So in epic mode always break the foundation down first, and on a later re-run, re-point issue-level dependencies at specific tasks once the sibling's breakdown exists.
 
 Give every task a short stable **key** (`scaffold`, `server-health`, `settings-hook`, `weather-route`…). It's how you match tasks on re-runs. Never reuse a key for different work.
 
@@ -109,7 +113,7 @@ Give every task a short stable **key** (`scaffold`, `server-health`, `settings-h
 
 Write every body to a temp file and pass it with `--body-file` / `-F body=@file` — never inline long markdown in shell arguments. Use a scratch directory such as `$(mktemp -d)`.
 
-If `--dry-run`: stop here and put the breakdown comment and every task body (in creation order) in your report. Make no writes.
+If `--dry-run`: stop here and put the breakdown comment and every task body (in creation order) in your report. Make no writes. Use placeholders `#T1`, `#T2`… for task issues that don't exist yet, and compute `ready`/`blocked` as if they had just been created.
 
 ### Labels (create if missing)
 
@@ -231,6 +235,8 @@ gh api -X PATCH repos/{owner}/{repo}/issues/comments/<COMMENT_ID> -F body=@<file
 gh issue edit <N> --add-label ready-to-build --remove-label approved
 ```
 
+When you break down a single slice of an approved epic, leave the epic's labels alone. Only epic mode relabels the epic.
+
 If the comment would exceed ~60k characters, shorten *Contracts* to the cross-task ones and drop the mermaid graph — GitHub caps comments at 65,536.
 
 ## Step 6 — Re-runs (idempotency)
@@ -258,7 +264,7 @@ Builders claim a `ready` task by swapping `ready` → `building`, and open one P
 
 ## Step 8 — Epic mode
 
-When given an epic (or a slice whose parent is the approved epic and the human asked for the whole thing):
+Epic mode runs only when the issue number you were given is the epic itself. A slice number always means "this slice only".
 
 1. List the epic's open children and their plans. Skip children that are closed, not planned, or `needs-info` (report them).
 2. Break down the **foundation / shared-groundwork child first** (the one the others *Depend on*), publish it, then the others — so their tasks can depend on specific foundation tasks (Step 4, cross-issue dependencies). Treat each child exactly as Steps 3–6, one breakdown comment per child.
