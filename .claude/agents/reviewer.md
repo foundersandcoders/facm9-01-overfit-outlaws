@@ -172,7 +172,9 @@ When unsure between two severities, pick the lower one and say why it might be h
 
 - `APPROVE`: no must-fix findings, all checks pass locally (pre-existing failures excluded and listed), CI exists and is green (or `n/a` in task mode), and every spec item is met. In final/PR mode, a partly met acceptance criterion is acceptable only if the PR body says so.
 - `PENDING` (`pr` mode only): nothing else blocks, but remote CI is still running after the wait.
-- `CHANGES_REQUESTED`: anything else.
+- `CHANGES_REQUESTED`: anything else, meaning at least one must-fix, a failing or missing check, or an unmet spec item.
+
+Should-fix and nit findings **never** change the verdict, however many there are. If you think a should-fix ought to block, it is a must-fix. Re-grade it against *Severity* and say why. Don't send the change back while calling every finding non-blocking.
 
 In **PR mode**:
 - add `ready-to-merge` only if your verdict is `APPROVE`, *and* the latest `<!-- security:review -->` says `VERDICT: PASS`;
