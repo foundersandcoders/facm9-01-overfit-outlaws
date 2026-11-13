@@ -13,7 +13,8 @@ flowchart LR
     Q -- reporter replies --> T
     T -- enough context --> P[planned<br/>plan posted]
     P -- 👤 human approves --> A[approved]
-    A --> B[🛠️ Build<br/>branch + PR per phase]
+    A --> L[🧩 Tech lead<br/>plan → task issues in waves]
+    L --> B[🛠️ Build<br/>one branch + PR per task]
     B --> R[🧪 Test · 👀 Review · 🔒 Security]
     R -- changes requested --> B
     R -- all green --> M[👤 human merges]
@@ -28,12 +29,15 @@ Every issue is always in exactly one state. Agents move it forward by swapping l
 |-------|--------|---------|--------------|
 | `needs-info` | triage | Questions posted, waiting on the reporter | triage (on reply) |
 | `planned` | triage | Plan posted on the issue | 👤 human |
-| `approved` | 👤 human | Plan signed off, go build | builder |
+| `approved` | 👤 human | Plan signed off, go build (approving an epic approves its slices) | tech-lead |
+| `ready-to-build` | tech-lead | Plan split into task issues, builders can pick up | builder |
 | `building` | builder | Work in progress on a branch | builder |
 | `in-review` | builder | PR open, checks + review agents running | tester, reviewer, security |
 | `changes-requested` | reviewer | Review found problems | builder |
 | `ready-to-merge` | reviewer | All checks and reviews green | 👤 human |
 | `shipped` | release | Merged and released | — |
+
+Task issues created by the tech lead carry `task` plus `ready` (dependencies merged, start any time) or `blocked` (waiting on other tasks). A builder claims a `ready` task by swapping it to `building`.
 
 ### Repository structure
 
@@ -47,6 +51,7 @@ Every issue is always in exactly one state. Agents move it forward by swapping l
 ├── .claude/                      # 🤖 The factory's workers
 │   ├── agents/                   # One subagent per station
 │   │   ├── triage.md          ✅ # Issue → clarifying questions or a phased plan
+│   │   ├── tech-lead.md       ✅ # Approved plan → task issues a team can build in parallel
 │   │   ├── architect.md          # Large plans → design notes + ADRs before build
 │   │   ├── builder.md            # One plan phase → branch, commits, PR
 │   │   ├── tester.md             # Writes/extends tests, runs the suite, reports coverage gaps
@@ -56,6 +61,7 @@ Every issue is always in exactly one state. Agents move it forward by swapping l
 │   │   └── release.md            # Versioning, release notes, closing the loop on the issue
 │   ├── commands/                 # Slash commands to run a station by hand
 │   │   ├── triage.md          ✅ # /triage <issue>
+│   │   ├── breakdown.md       ✅ # /breakdown <issue> [--team n] [--dry-run]
 │   │   ├── build.md              # /build <issue> [phase]
 │   │   ├── review.md             # /review <pr>
 │   │   ├── ship.md               # /ship <pr>
@@ -115,4 +121,22 @@ Every issue is always in exactly one state. Agents move it forward by swapping l
 
 ```text
 /triage 12      # in Claude Code: triage issue #12 — asks questions or posts a plan
+# 👤 read the plan, add the `approved` label
+/breakdown 12   # split the approved plan into task issues for a team of builders
+/breakdown 12 --team 5 --dry-run   # preview the split for 5 builders without writing to GitHub
 ```
+
+### 🛠️ Build phase: how the tech lead splits a plan
+
+Triage's plan says *what* to build, in phases. The **tech-lead** station decides *who builds what, in which order*, the way a senior developer splits work across a team:
+
+- **Seams first.** If people will work in parallel, a small *scaffold & contracts* task goes first: project setup, folder layout, shared types and stubs, registry placeholders, fixtures, and every dependency we can foresee. After that, parallel tasks mostly add their own files.
+- **One task = one PR.** Size S or M (≤ ~400 changed lines). Tests are part of the task, not a separate one. Prefer vertical slices.
+- **Explicit file ownership.** Each ticket lists what it creates, what it modifies and what it must not touch. No two tasks in the same wave modify the same file.
+- **Contracts, not waiting.** Tickets spell out the signatures and API shapes they provide and consume. UI builds against fixtures instead of waiting for the server.
+- **Risk early.** Unknown external APIs get a time-boxed spike up front.
+- **Waves and a critical path.** Tasks are grouped into waves sized to the team (`--team`, default 3). Critical-path tasks are marked to pick first. On an epic, one schedule covers every slice, and slices depend on specific foundation tasks, not the whole foundation.
+- **Plan is the contract.** The lead never changes scope. Open technical choices are recorded under *Lead decisions*. Anything that would change what gets delivered becomes a question for the humans.
+- **Idempotent.** Re-running refreshes `ready`/`blocked` as tasks merge. If the plan was revised, it re-syncs tasks nobody has started yet and never rewrites one in progress.
+
+Output lives on GitHub: one task issue per unit of work (linked as sub-issues), a `🧩 Build breakdown` comment on the issue (waves, dependency graph, contracts, file ownership, plan coverage), and a `🧩 Team schedule` comment on the epic.
