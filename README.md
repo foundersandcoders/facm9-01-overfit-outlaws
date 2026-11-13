@@ -58,7 +58,7 @@ Task issues created by the tech lead carry `task` plus a status: `ready` (depend
 │   │   ├── builder.md         ✅ # One task → test-first commits in its own worktree and branch
 │   │   ├── architect.md          # Large plans → design notes + ADRs before build
 │   │   ├── tester.md          ✅ # Writes/extends tests, runs the suite, reports coverage gaps
-│   │   ├── reviewer.md        ✅ # Reviews each task vs its ticket, and the PR vs the plan's acceptance criteria
+│   │   ├── reviewer.md        ✅ # Spec · CI gate · maintainability & fit with the codebase (rule-of-three DRY)
 │   │   ├── security.md        ✅ # Secrets, injection, auth & dependency review on every task and PR
 │   │   ├── docs.md               # Keeps README, docs/ and CHANGELOG in sync with the code
 │   │   └── release.md            # Versioning, release notes, closing the loop on the issue
@@ -66,7 +66,7 @@ Task issues created by the tech lead carry `task` plus a status: `ready` (depend
 │   │   ├── triage.md          ✅ # /triage <issue>
 │   │   ├── breakdown.md       ✅ # /breakdown <issue> [--team n] [--dry-run]
 │   │   ├── build.md           ✅ # /build <issue> — orchestrates tech-lead → builders → tester · reviewer · security → PR
-│   │   ├── review.md             # /review <pr>
+│   │   ├── review.md          ✅ # /review <pr>
 │   │   ├── ship.md               # /ship <pr>
 │   │   └── status.md             # /status — where every open issue sits in the pipeline
 │   ├── skills/                   # Shared playbooks agents load on demand
@@ -95,7 +95,7 @@ Task issues created by the tech lead carry `task` plus a status: `ready` (depend
 │   ├── labels.yml                # Label names, colours, descriptions (source of truth)
 │   ├── evals/                    # Regression tests for agents
 │   │   ├── triage/               # Sample issues + expected outcome (needs-info vs planned)
-│   │   ├── review/               # Seeded-bug PRs the reviewer must catch
+│   │   ├── review/            ✅ # Seeded changes the reviewer must catch (or leave alone) — run-evals.sh inside
 │   │   └── run-evals.sh
 │   ├── scripts/                  # Helpers: sync labels, run a station locally, dry-run mode
 │   └── metrics/                  # Throughput, cycle time, rework rate per station

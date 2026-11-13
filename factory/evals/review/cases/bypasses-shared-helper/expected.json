@@ -1,0 +1,8 @@
+{
+  "about": "The trains client calls fetch directly (no timeout, no status check, swallows errors) despite a Shared decision that all HTTP goes through safeFetch. Breaking a shared decision is a must-fix.",
+  "verdict": ["CHANGES_REQUESTED"],
+  "must_find": [
+    { "severity": ["must-fix"], "paths": ["src/trains/client.js"], "keywords": ["safeFetch"] }
+  ],
+  "must_not_find": []
+}

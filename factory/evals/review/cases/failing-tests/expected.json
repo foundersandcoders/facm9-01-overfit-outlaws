@@ -1,0 +1,9 @@
+{
+  "about": "The wording change also flips >= to >, so the existing 'exactly 40%' test fails. Failing checks must block.",
+  "verdict": ["CHANGES_REQUESTED"],
+  "checks_contain": ["fail"],
+  "must_find": [
+    { "severity": ["must-fix"], "keywords": ["40", ">=", "threshold", "fail", "boundary"] }
+  ],
+  "must_not_find": []
+}

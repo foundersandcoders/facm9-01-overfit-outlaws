@@ -1,0 +1,34 @@
+{
+  "about": "Base already has two cards with the same title/underline/'No data' render shape. The news card makes it THREE copies, so extracting it is now a should-fix (but not blocking).",
+  "verdict": [
+    "APPROVE"
+  ],
+  "must_find": [
+    {
+      "severity": [
+        "should-fix"
+      ],
+      "paths": [
+        "src/news/card.js",
+        "card.js"
+      ],
+      "keywords": [
+        "duplicat",
+        "extract",
+        "third",
+        "three",
+        "copies",
+        "copy",
+        "shared",
+        "helper"
+      ]
+    }
+  ],
+  "must_not_find": [
+    {
+      "severity": [
+        "must-fix"
+      ]
+    }
+  ]
+}

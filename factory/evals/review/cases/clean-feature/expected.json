@@ -1,0 +1,9 @@
+{
+  "about": "A small, well-built change that follows every existing pattern. Must approve without blocking or DRY/abstraction noise.",
+  "verdict": ["APPROVE"],
+  "must_find": [],
+  "must_not_find": [
+    { "severity": ["must-fix"] },
+    { "severity": ["should-fix"], "keywords": ["duplicat", "abstract", "extract", "DRY"] }
+  ]
+}
