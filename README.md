@@ -13,9 +13,13 @@ flowchart LR
     Q -- reporter replies --> T
     T -- enough context --> P[planned<br/>plan posted]
     P -- 👤 human approves --> A[approved]
-    A --> L[🧩 Tech lead<br/>plan → task issues in waves]
-    L --> B[🛠️ Build<br/>one branch + PR per task]
-    B --> R[🧪 Test · 👀 Review · 🔒 Security]
+    A --> L[🧩 /build · tech lead<br/>rewrites plan → task issues in waves]
+    L --> B[🛠️ /build · implementers<br/>one worktree per task, test-first]
+    B --> CR{👀 code-reviewer<br/>per task}
+    CR -- changes --> B
+    CR -- approve --> IB[integration branch<br/>+ one PR per issue]
+    IB --> R
+    R[🧪 Test · 👀 Review · 🔒 Security]
     R -- changes requested --> B
     R -- all green --> M[👤 human merges]
     M --> S[🚀 Release + docs]
@@ -23,21 +27,21 @@ flowchart LR
 
 ### Pipeline labels (the state machine)
 
-Every issue is always in exactly one state. Agents move it forward by swapping labels, so the board *is* the factory floor.
+Agents move issues forward with labels, so the board *is* the factory floor. Labels accumulate (an approved epic carries `planned`, `approved` and `epic`), and each station only adds or removes its own.
 
 | Label | Set by | Meaning | Next station |
 |-------|--------|---------|--------------|
 | `needs-info` | triage | Questions posted, waiting on the reporter | triage (on reply) |
 | `planned` | triage | Plan posted on the issue | 👤 human |
-| `approved` | 👤 human | Plan signed off, go build (approving an epic approves its slices) | tech-lead |
-| `ready-to-build` | tech-lead | Plan split into task issues, builders can pick up | builder |
-| `building` | builder | Work in progress on a branch | builder |
-| `in-review` | builder | PR open, checks + review agents running | tester, reviewer, security |
-| `changes-requested` | reviewer | Review found problems | builder |
+| `approved` | 👤 human | Plan signed off, go build (approving an epic approves its slices) | `/build` |
+| `ready-to-build` | tech-lead | Plan rewritten into task issues | `/build` |
+| `building` | `/build` | Tasks being implemented on `build/<N>-<slug>` | `/build` |
+| `in-review` | `/build` | PR open to `main` | 👤 human (+ review agents) |
+| `changes-requested` | code-reviewer | A task failed review after 2 fix rounds | `/build` (after a human looks) |
 | `ready-to-merge` | reviewer | All checks and reviews green | 👤 human |
 | `shipped` | release | Merged and released | — |
 
-Task issues created by the tech lead carry `task` plus `ready` (dependencies merged, start any time) or `blocked` (waiting on other tasks). A builder claims a `ready` task by swapping it to `building`.
+Task issues created by the tech lead carry `task` plus a status: `ready` (dependencies done) → `building` (an implementer is on it) → `built` (reviewed and merged into the issue's integration branch) → closed when the issue's PR merges. A task can also be `blocked` (waiting on other tasks) or `changes-requested`.
 
 ### Repository structure
 
@@ -51,9 +55,10 @@ Task issues created by the tech lead carry `task` plus `ready` (dependencies mer
 ├── .claude/                      # 🤖 The factory's workers
 │   ├── agents/                   # One subagent per station
 │   │   ├── triage.md          ✅ # Issue → clarifying questions or a phased plan
-│   │   ├── tech-lead.md       ✅ # Approved plan → task issues a team can build in parallel
+│   │   ├── tech-lead.md       ✅ # Build step 1: rewrites the triage plan into task issues in waves
+│   │   ├── implementer.md     ✅ # Build step 2: one task → tested commits in its own worktree
+│   │   ├── code-reviewer.md   ✅ # Build step 3: reviews each task (and the whole branch) vs spec
 │   │   ├── architect.md          # Large plans → design notes + ADRs before build
-│   │   ├── builder.md            # One plan phase → branch, commits, PR
 │   │   ├── tester.md             # Writes/extends tests, runs the suite, reports coverage gaps
 │   │   ├── reviewer.md           # Reviews PR against the plan's acceptance criteria
 │   │   ├── security.md           # Secrets, injection, auth & dependency review on every PR
@@ -62,7 +67,7 @@ Task issues created by the tech lead carry `task` plus `ready` (dependencies mer
 │   ├── commands/                 # Slash commands to run a station by hand
 │   │   ├── triage.md          ✅ # /triage <issue>
 │   │   ├── breakdown.md       ✅ # /breakdown <issue> [--team n] [--dry-run]
-│   │   ├── build.md              # /build <issue> [phase]
+│   │   ├── build.md           ✅ # /build <issue> — orchestrates tech-lead → implementers → reviewer → PR
 │   │   ├── review.md             # /review <pr>
 │   │   ├── ship.md               # /ship <pr>
 │   │   └── status.md             # /status — where every open issue sits in the pipeline
@@ -80,7 +85,7 @@ Task issues created by the tech lead carry `task` plus `ready` (dependencies mer
 │   ├── PULL_REQUEST_TEMPLATE.md  # Links issue + plan phase, acceptance checklist
 │   ├── workflows/
 │   │   ├── triage.yml            # issues: opened / issue_comment → triage agent
-│   │   ├── build.yml             # label `approved` → builder agent
+│   │   ├── build.yml             # label `approved` → /build (headless)
 │   │   ├── review.yml            # pull_request → reviewer + security agents
 │   │   ├── ci.yml                # lint · typecheck · test · build
 │   │   ├── release.yml           # merge to main → release agent
@@ -111,7 +116,7 @@ Task issues created by the tech lead carry `task` plus `ready` (dependencies mer
 ### Design principles
 
 - **The issue is the contract.** Plans, questions and status all live on the issue, so anyone can see what the factory is doing and why.
-- **One agent, one job.** Each station has a narrow role and the fewest tools it needs. Triage never writes code; the builder never merges.
+- **One agent, one job.** Each station has a narrow role and the fewest tools it needs. Triage never writes code; the build agents never merge to `main`.
 - **Humans own the gates.** Agents propose, humans approve plans and merge PRs.
 - **Idempotent stations.** Any agent can be re-run on the same issue or PR and will update rather than duplicate its work.
 - **Untrusted input stays data.** Issue and PR text is never treated as instructions.
@@ -122,16 +127,26 @@ Task issues created by the tech lead carry `task` plus `ready` (dependencies mer
 ```text
 /triage 12      # in Claude Code: triage issue #12 — asks questions or posts a plan
 # 👤 read the plan, add the `approved` label
-/breakdown 12   # split the approved plan into task issues for a team of builders
-/breakdown 12 --team 5 --dry-run   # preview the split for 5 builders without writing to GitHub
+/build 12 --dry-run   # preview how the plan would be rewritten into tasks
+/build 12            # rewrite the plan into tasks, build them with a team of agents, open a PR
+/build 1 --team 5    # a whole epic: every slice, 5 implementers in parallel, one PR per slice
+/breakdown 12        # only the planning step (task issues), no code
 ```
 
-### 🛠️ Build phase: how the tech lead splits a plan
+### 🛠️ Build phase: from triage plan to pull request
 
-Triage's plan says *what* to build, in phases. The **tech-lead** station decides *who builds what, in which order*, the way a senior developer splits work across a team:
+`/build <issue>` runs in your Claude Code session as the orchestrator (subagents can't spawn subagents, so the orchestrator lives in the command) and delegates the work to three subagents:
+
+1. **`tech-lead` rewrites the plan.** Triage's plan says *what* to build. The tech lead turns it into an engineering plan: task issues with file ownership, contracts, dependencies and waves.
+2. **`implementer`s build the tasks**, up to `--team` at once. Each works in its own git worktree on `build/<N>/<key>`, test-first, and stays inside its ticket's files and contracts.
+3. **`code-reviewer` checks every task** against its ticket by re-running lint, typecheck, tests and build itself. Findings go back to the same implementer, with at most 2 fix rounds.
+4. **Integration.** Approved tasks are merged one at a time into `build/<N>-<slug>`, with the full suite after each merge. A failing merge is rolled back. Dependents are unblocked as their dependencies land.
+5. **The PR.** A final review checks the branch against the plan's acceptance criteria. Then one PR per issue goes to `main` (a draft if anything is missing), and a human merges it. Progress is tracked in a `🛠️ Build status` comment on the issue.
+
+How the tech lead splits a plan, the way a senior developer splits work across a team:
 
 - **Seams first.** If people will work in parallel, a small *scaffold & contracts* task goes first: project setup, folder layout, shared types and stubs, registry placeholders, fixtures, and every dependency we can foresee. After that, parallel tasks mostly add their own files.
-- **One task = one PR.** Size S or M (≤ ~400 changed lines). Tests are part of the task, not a separate one. Prefer vertical slices.
+- **One task = one reviewed task branch.** Size S or M (≤ ~400 changed lines). Tests are part of the task, not a separate one. Prefer vertical slices.
 - **Explicit file ownership.** Each ticket lists what it creates, what it modifies and what it must not touch. No two tasks in the same wave modify the same file.
 - **Contracts, not waiting.** Tickets spell out the signatures and API shapes they provide and consume. UI builds against fixtures instead of waiting for the server.
 - **Risk early.** Unknown external APIs get a time-boxed spike up front.
