@@ -10,7 +10,8 @@ export function weatherCard(forecast) {
   return [title, underline, ...lines].join('\n');
 }
 EOF
-sed -i "s|/^Weather\\n-------\\n/|/^Weather ☔\\n/|" tests/weather.test.js
+# The existing card test uses 55% rain, so its title now carries the badge.
+sed -i 's|/^Weather\\n-------\\n/|/^Weather ☔\\n/|' tests/weather.test.js
 cat >> tests/weather.test.js <<'EOF'
 
 test('title gets a rain badge when an umbrella is advised', () => {
